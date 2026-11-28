@@ -13,6 +13,7 @@ cpp-spdlog depends the following classes.
 - [Nod](https://github.com/fr00b0/nod)
 - [pqrs::dispatcher](https://github.com/pqrs-org/cpp-dispatcher)
 - [pqrs::gsl](https://github.com/pqrs-org/cpp-gsl)
+- [pqrs::string](https://github.com/pqrs-org/cpp-string)
 - [spdlog](https://github.com/gabime/spdlog)
 
 ## Install
