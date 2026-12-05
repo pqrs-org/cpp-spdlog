@@ -1,0 +1,8 @@
+[
+  "nod",
+  "pqrs_dispatcher",
+  "pqrs_gsl",
+  "pqrs_string",
+  "spdlog",
+  "ut"
+]
