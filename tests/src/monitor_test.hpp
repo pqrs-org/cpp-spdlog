@@ -23,7 +23,7 @@ public:
     monitor_ = std::make_shared<pqrs::spdlog::monitor>(dispatcher_.get(),
                                                        target_file_paths,
                                                        max_line_count);
-    monitor_->log_file_updated.connect([this](auto&& lines) {
+    log_file_updated_connection_ = monitor_->log_file_updated.connect([this](auto&& lines) {
       std::lock_guard<std::mutex> lock(lines_mutex_);
 
       lines_ = lines;
@@ -33,6 +33,7 @@ public:
   }
 
   ~monitor_test() {
+    log_file_updated_connection_.reset();
     monitor_ = nullptr;
 
     dispatcher_->terminate();
@@ -54,6 +55,7 @@ private:
   std::shared_ptr<pqrs::spdlog::monitor> monitor_;
   std::shared_ptr<std::deque<std::string>> lines_;
   mutable std::mutex lines_mutex_;
+  pqrs::signal_slot::scoped_connection log_file_updated_connection_;
 };
 
 void run_monitor_test() {

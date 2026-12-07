@@ -9,9 +9,9 @@
 #include "reader.hpp"
 #include "spdlog.hpp"
 #include <filesystem>
-#include <nod/nod.hpp>
 #include <pqrs/dispatcher.hpp>
 #include <pqrs/gsl.hpp>
+#include <pqrs/signal_slot.hpp>
 
 namespace pqrs::spdlog {
 class monitor final : public dispatcher::extra::dispatcher_client {
@@ -22,7 +22,7 @@ private:
 public:
   // Signals (invoked from the dispatcher thread)
 
-  nod::signal<void(pqrs::not_null_shared_ptr_t<std::deque<std::string>> lines)> log_file_updated;
+  signal_slot::signal<void(pqrs::not_null_shared_ptr_t<std::deque<std::string>> lines)> log_file_updated;
 
   // Methods
 

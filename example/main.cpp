@@ -22,7 +22,7 @@ int main() {
   auto monitor = std::make_shared<pqrs::spdlog::monitor>(dispatcher,
                                                          target_file_paths,
                                                          10);
-  monitor->log_file_updated.connect([](auto&& lines) {
+  auto log_file_updated_connection = monitor->log_file_updated.connect([](auto&& lines) {
     for (const auto& l : *lines) {
       std::cout << l << std::endl;
     }
@@ -40,6 +40,7 @@ int main() {
 
   // ============================================================
 
+  log_file_updated_connection.reset();
   monitor = nullptr;
 
   dispatcher->terminate();
