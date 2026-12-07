@@ -1,10 +1,12 @@
 #include <boost/ut.hpp>
+#include <fstream>
 #include <pqrs/spdlog.hpp>
+#include <string_view>
 
 class monitor_test final {
 public:
   monitor_test(size_t max_line_count = 0)
-      : time_source_(std::make_shared<pqrs::dispatcher::hardware_time_source>()),
+      : time_source_(std::make_shared<pqrs::dispatcher::pseudo_time_source>()),
         dispatcher_(std::make_shared<pqrs::dispatcher::dispatcher>(time_source_.get())) {
     std::error_code error_code;
     std::filesystem::create_directories("target", error_code);
@@ -29,7 +31,7 @@ public:
       lines_ = lines;
     });
 
-    monitor_->async_start(std::chrono::milliseconds(100));
+    monitor_->async_start(poll_interval_);
   }
 
   ~monitor_test() {
@@ -39,22 +41,31 @@ public:
     dispatcher_->terminate();
   }
 
-  [[nodiscard]] std::shared_ptr<std::deque<std::string>> get_lines() {
-    std::lock_guard<std::mutex> lock(lines_mutex_);
+  [[nodiscard]] std::shared_ptr<std::deque<std::string>> poll() {
+    auto when = time_source_->now() + poll_interval_;
+    time_source_->set_now(when);
 
+    // A job at the same deadline runs after the timer and its queued callback.
+    auto done = pqrs::make_thread_wait();
+    auto enqueued = monitor_->enqueue_to_dispatcher([done] {
+      done->notify();
+    },
+                                                    when);
+    boost::ut::expect(enqueued) << boost::ut::fatal;
+    done->wait_notice();
+
+    std::lock_guard lock(lines_mutex_);
     return lines_;
   }
 
-  void wait() {
-    std::this_thread::sleep_for(std::chrono::milliseconds(500));
-  }
-
 private:
-  pqrs::not_null_shared_ptr_t<pqrs::dispatcher::hardware_time_source> time_source_;
+  static constexpr auto poll_interval_ = std::chrono::milliseconds(100);
+
+  pqrs::not_null_shared_ptr_t<pqrs::dispatcher::pseudo_time_source> time_source_;
   pqrs::not_null_shared_ptr_t<pqrs::dispatcher::dispatcher> dispatcher_;
   std::shared_ptr<pqrs::spdlog::monitor> monitor_;
   std::shared_ptr<std::deque<std::string>> lines_;
-  mutable std::mutex lines_mutex_;
+  std::mutex lines_mutex_;
   pqrs::signal_slot::scoped_connection log_file_updated_connection_;
 };
 
@@ -66,33 +77,30 @@ void run_monitor_test() {
     monitor_test monitor_test;
 
     system("echo '[2018-02-01 22:46:33.670] [info] [foo] message 1' >> target/foo.log");
-    monitor_test.wait();
 
     {
-      auto lines = monitor_test.get_lines();
-      expect(lines.get() != nullptr);
-      expect(lines->size() == 1);
+      auto lines = monitor_test.poll();
+      expect(lines != nullptr) << fatal;
+      expect(lines->size() == 1) << fatal;
       expect((*lines)[0] == "[2018-02-01 22:46:33.670] [info] [foo] message 1");
     }
 
     system("echo '[2018-02-01 22:46:33.671] [info] [bar] message 1' >> target/bar.log");
-    monitor_test.wait();
 
     {
-      auto lines = monitor_test.get_lines();
-      expect(lines.get() != nullptr);
-      expect(lines->size() == 2);
+      auto lines = monitor_test.poll();
+      expect(lines != nullptr) << fatal;
+      expect(lines->size() == 2) << fatal;
       expect((*lines)[0] == "[2018-02-01 22:46:33.670] [info] [foo] message 1");
       expect((*lines)[1] == "[2018-02-01 22:46:33.671] [info] [bar] message 1");
     }
 
     system("echo '[2018-02-01 22:46:33.678] [info] [foo] message 5' >> target/foo.log");
-    monitor_test.wait();
 
     {
-      auto lines = monitor_test.get_lines();
-      expect(lines.get() != nullptr);
-      expect(lines->size() == 3);
+      auto lines = monitor_test.poll();
+      expect(lines != nullptr) << fatal;
+      expect(lines->size() == 3) << fatal;
       expect((*lines)[0] == "[2018-02-01 22:46:33.670] [info] [foo] message 1");
       expect((*lines)[1] == "[2018-02-01 22:46:33.671] [info] [bar] message 1");
       expect((*lines)[2] == "[2018-02-01 22:46:33.678] [info] [foo] message 5");
@@ -102,12 +110,11 @@ void run_monitor_test() {
 
     system("mv target/foo.log target/foo.1.log");
     system("echo '[2018-02-01 22:46:33.707] [info] [foo] message 8' >> target/foo.log");
-    monitor_test.wait();
 
     {
-      auto lines = monitor_test.get_lines();
-      expect(lines.get() != nullptr);
-      expect(lines->size() == 4);
+      auto lines = monitor_test.poll();
+      expect(lines != nullptr) << fatal;
+      expect(lines->size() == 4) << fatal;
       expect((*lines)[0] == "[2018-02-01 22:46:33.670] [info] [foo] message 1");
       expect((*lines)[1] == "[2018-02-01 22:46:33.671] [info] [bar] message 1");
       expect((*lines)[2] == "[2018-02-01 22:46:33.678] [info] [foo] message 5");
@@ -117,12 +124,11 @@ void run_monitor_test() {
     // Update rotated file only.
 
     system("echo '[2018-02-01 22:46:33.708] [info] [foo] message 9' >> target/foo.1.log");
-    monitor_test.wait();
 
     {
-      auto lines = monitor_test.get_lines();
-      expect(lines.get() != nullptr);
-      expect(lines->size() == 5);
+      auto lines = monitor_test.poll();
+      expect(lines != nullptr) << fatal;
+      expect(lines->size() == 5) << fatal;
       expect((*lines)[0] == "[2018-02-01 22:46:33.670] [info] [foo] message 1");
       expect((*lines)[1] == "[2018-02-01 22:46:33.671] [info] [bar] message 1");
       expect((*lines)[2] == "[2018-02-01 22:46:33.678] [info] [foo] message 5");
@@ -131,17 +137,40 @@ void run_monitor_test() {
     }
   };
 
+  "monitor waits for a log file to reappear during rotation"_test = [] {
+    monitor_test monitor_test;
+
+    constexpr std::string_view original_line = "[2018-02-01 22:46:33.670] [info] [foo] message 1";
+    constexpr std::string_view replacement_line = "[2018-02-01 22:46:33.671] [info] [foo] message 2";
+    static_assert(original_line.size() == replacement_line.size());
+    const auto archive_path = "target/foo.1.log";
+
+    std::ofstream(archive_path) << original_line << '\n';
+    auto original = monitor_test.poll();
+    expect(original != nullptr) << fatal;
+    expect(original->size() == 1);
+    expect(original->front() == original_line);
+
+    expect(std::filesystem::remove(archive_path)) << fatal;
+    expect(monitor_test.poll() == original);
+
+    std::ofstream(archive_path) << replacement_line << '\n';
+    auto replacement = monitor_test.poll();
+    expect(replacement != nullptr) << fatal;
+    expect(replacement->size() == 1);
+    expect(replacement->front() == replacement_line);
+  };
+
   "monitor max_line_count"_test = [] {
     monitor_test monitor_test(2);
 
     system("echo '[2018-02-01 22:46:33.670] [info] [foo] message 1' >> target/foo.log");
     system("echo '[2018-02-01 22:46:33.671] [info] [bar] message 1' >> target/bar.log");
     system("echo '[2018-02-01 22:46:33.678] [info] [foo] message 5' >> target/foo.log");
-    monitor_test.wait();
 
-    auto lines = monitor_test.get_lines();
-    expect(lines.get() != nullptr);
-    expect(lines->size() == 2);
+    auto lines = monitor_test.poll();
+    expect(lines != nullptr) << fatal;
+    expect(lines->size() == 2) << fatal;
     expect((*lines)[0] == "[2018-02-01 22:46:33.671] [info] [bar] message 1");
     expect((*lines)[1] == "[2018-02-01 22:46:33.678] [info] [foo] message 5");
   };
