@@ -22,15 +22,17 @@ int main() {
   auto monitor = std::make_shared<pqrs::spdlog::monitor>(dispatcher,
                                                          target_file_paths,
                                                          10);
-  auto log_file_updated_connection = monitor->log_file_updated.connect([](auto&& lines) {
-    for (const auto& l : *lines) {
-      std::cout << l << std::endl;
-    }
+  auto log_file_updated_connection = monitor->connect({
+      .log_file_updated = [](const auto& lines) {
+        for (const auto& l : *lines) {
+          std::cout << l << std::endl;
+        }
 
-    std::cout << std::endl;
-    std::cout << std::endl;
-    std::cout << std::endl;
-    std::cout << std::endl;
+        std::cout << std::endl;
+        std::cout << std::endl;
+        std::cout << std::endl;
+        std::cout << std::endl;
+      },
   });
   monitor->async_start(std::chrono::milliseconds(1000));
 

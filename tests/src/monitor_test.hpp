@@ -2,6 +2,7 @@
 #include <fstream>
 #include <pqrs/spdlog.hpp>
 #include <string_view>
+#include <type_traits>
 
 class monitor_test final {
 public:
@@ -25,10 +26,12 @@ public:
     monitor_ = std::make_shared<pqrs::spdlog::monitor>(dispatcher_.get(),
                                                        target_file_paths,
                                                        max_line_count);
-    log_file_updated_connection_ = monitor_->log_file_updated.connect([this](auto&& lines) {
-      std::lock_guard<std::mutex> lock(lines_mutex_);
-
-      lines_ = lines;
+    log_file_updated_connection_ = monitor_->connect({
+        .log_file_updated = [this](const auto& lines) {
+          static_assert(std::is_const_v<std::remove_reference_t<decltype(*lines)>>);
+          std::lock_guard lock(lines_mutex_);
+          lines_ = lines;
+        },
     });
 
     monitor_->async_start(poll_interval_);
@@ -41,7 +44,7 @@ public:
     dispatcher_->terminate();
   }
 
-  [[nodiscard]] std::shared_ptr<std::deque<std::string>> poll() {
+  [[nodiscard]] std::shared_ptr<const std::deque<std::string>> poll() {
     auto when = time_source_->now() + poll_interval_;
     time_source_->set_now(when);
 
@@ -64,7 +67,7 @@ private:
   pqrs::not_null_shared_ptr_t<pqrs::dispatcher::pseudo_time_source> time_source_;
   pqrs::not_null_shared_ptr_t<pqrs::dispatcher::dispatcher> dispatcher_;
   std::shared_ptr<pqrs::spdlog::monitor> monitor_;
-  std::shared_ptr<std::deque<std::string>> lines_;
+  std::shared_ptr<const std::deque<std::string>> lines_;
   std::mutex lines_mutex_;
   pqrs::signal_slot::scoped_connection log_file_updated_connection_;
 };
@@ -72,6 +75,43 @@ private:
 void run_monitor_test() {
   using namespace boost::ut;
   using namespace boost::ut::literals;
+
+  "copying a log handler can release the monitor"_test = [] {
+    struct release_on_copy final {
+      std::unique_ptr<pqrs::spdlog::monitor>& owner;
+      bool& armed;
+
+      release_on_copy(std::unique_ptr<pqrs::spdlog::monitor>& owner, bool& armed) noexcept
+          : owner(owner), armed(armed) {}
+
+      release_on_copy(const release_on_copy& other)
+          : owner(other.owner), armed(other.armed) {
+        if (armed) {
+          owner.reset();
+        }
+      }
+
+      void operator()(const pqrs::not_null_shared_ptr_t<const std::deque<std::string>>&) const {}
+    };
+
+    auto clock = std::make_shared<pqrs::dispatcher::pseudo_time_source>();
+    auto dispatcher = std::make_shared<pqrs::dispatcher::dispatcher>(clock);
+    auto monitor = std::make_unique<pqrs::spdlog::monitor>(dispatcher, std::vector<::spdlog::filename_t>{}, 0);
+    expect(!monitor->connect({}).connected());
+
+    bool armed = false;
+    const pqrs::spdlog::monitor::handlers callbacks{
+        .log_file_updated = release_on_copy(monitor, armed),
+    };
+
+    armed = true;
+    auto connection = monitor->connect(callbacks);
+    expect(monitor == nullptr);
+    expect(!connection.connected());
+
+    monitor.reset();
+    dispatcher->terminate();
+  };
 
   "monitor"_test = [] {
     monitor_test monitor_test;
