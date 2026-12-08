@@ -8,6 +8,8 @@
 
 #include "reader.hpp"
 #include "spdlog.hpp"
+#include <cstdio>
+#include <exception>
 #include <filesystem>
 #include <functional>
 #include <memory>
@@ -33,6 +35,7 @@ public:
 
   // Read-only log snapshots are delivered on the dispatcher. Keep the returned
   // connection while updates are needed, and reset or destroy it outside its callback.
+  // Handler exceptions are reported to stderr and delivery continues.
   [[nodiscard]] signal_slot::scoped_connection connect(const handlers& callbacks) {
     // Copying a callable can destroy this monitor.
     auto weak = pqrs::make_weak(log_file_updated_);
@@ -105,8 +108,20 @@ public:
 private:
   static signal_slot::scoped_connection subscribe(const std::weak_ptr<log_file_updated_signal>& weak,
                                                   handlers callbacks) {
+    if (!callbacks.log_file_updated) {
+      return {};
+    }
+
     if (auto signal = weak.lock()) {
-      return signal->connect(std::move(callbacks.log_file_updated));
+      return signal->connect([callback = std::move(callbacks.log_file_updated)](log_lines lines) {
+        try {
+          callback(std::move(lines));
+        } catch (const std::exception& error) {
+          std::fprintf(stderr, "cpp-spdlog: log_file_updated handler threw: %s\n", error.what());
+        } catch (...) {
+          std::fputs("cpp-spdlog: log_file_updated handler threw an unknown exception\n", stderr);
+        }
+      });
     }
 
     return {};

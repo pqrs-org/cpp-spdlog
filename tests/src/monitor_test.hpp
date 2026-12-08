@@ -1,6 +1,7 @@
 #include <boost/ut.hpp>
 #include <fstream>
 #include <pqrs/spdlog.hpp>
+#include <stdexcept>
 #include <string_view>
 #include <type_traits>
 
@@ -42,6 +43,10 @@ public:
     monitor_ = nullptr;
 
     dispatcher_->terminate();
+  }
+
+  [[nodiscard]] pqrs::spdlog::monitor& get_monitor() noexcept {
+    return *monitor_;
   }
 
   [[nodiscard]] std::shared_ptr<const std::deque<std::string>> poll() {
@@ -175,6 +180,39 @@ void run_monitor_test() {
       expect((*lines)[3] == "[2018-02-01 22:46:33.707] [info] [foo] message 8");
       expect((*lines)[4] == "[2018-02-01 22:46:33.708] [info] [foo] message 9");
     }
+  };
+
+  "monitor continues delivering updates after subscriber exceptions"_test = [] {
+    size_t notifications = 0;
+    monitor_test fixture;
+    auto standard_exception = fixture.get_monitor().connect({
+        .log_file_updated = [](const auto&) {
+          throw std::runtime_error("test subscriber failure");
+        },
+    });
+    auto unknown_exception = fixture.get_monitor().connect({
+        .log_file_updated = [](const auto&) {
+          throw 1;
+        },
+    });
+    auto observer = fixture.get_monitor().connect({
+        .log_file_updated = [&](const auto&) {
+          ++notifications;
+        },
+    });
+
+    std::ofstream("target/foo.log.tmp") << "[2018-02-01 22:46:33.670] [info] [foo] first update\n";
+    std::filesystem::rename("target/foo.log.tmp", "target/foo.log");
+    auto first = fixture.poll();
+    expect(first != nullptr) << fatal;
+    expect(first->size() == 1);
+    expect(notifications == 1);
+
+    std::ofstream("target/foo.log", std::ios::app) << "[2018-02-01 22:46:33.671] [info] [foo] second update\n";
+    auto second = fixture.poll();
+    expect(second != nullptr) << fatal;
+    expect(second->size() == 2);
+    expect(notifications == 2);
   };
 
   "monitor waits for a log file to reappear during rotation"_test = [] {
