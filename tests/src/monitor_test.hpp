@@ -1,3 +1,4 @@
+#include <pqrs/thread_wait.hpp>
 #include <boost/ut.hpp>
 #include <fstream>
 #include <pqrs/spdlog.hpp>

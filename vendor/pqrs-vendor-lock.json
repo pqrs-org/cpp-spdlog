@@ -3,6 +3,7 @@
   "pqrs_gsl",
   "pqrs_signal_slot",
   "pqrs_string",
+  "pqrs_thread_wait",
   "spdlog",
   "ut"
 ]
