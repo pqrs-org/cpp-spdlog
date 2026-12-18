@@ -1,9 +1,7 @@
 all:
-	mkdir -p build \
-		&& cd build \
-		&& cmake .. \
-		&& make
-	make run
+	cmake -S . -B build
+	$(MAKE) -C build
+	$(MAKE) run
 
 clean:
 	rm -rf build

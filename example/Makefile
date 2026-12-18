@@ -1,9 +1,6 @@
 all:
-	$(MAKE) -C ../src/spdlog-build
-	mkdir -p build \
-		&& cd build \
-		&& cmake .. \
-		&& make
+	cmake -S . -B build
+	$(MAKE) -C build
 
 clean:
 	rm -rf build

@@ -17,9 +17,6 @@ jobs:
         with:
           fetch-depth: 1
 
-      - name: brew install
-        run: brew install xcodegen
-
       - name: example
         run: make -C example
       - name: tests
