@@ -23,27 +23,34 @@ int main() {
       "/var/log/karabiner/core_service.log",
       "/var/log/karabiner/virtual_hid_device_service.log",
   };
-  auto monitor = std::make_shared<pqrs::spdlog::monitor>(dispatcher,
-                                                         target_file_paths,
-                                                         10);
-  auto log_file_updated_connection = monitor->connect({
-      .log_file_updated = [](const auto& lines) {
-        for (const auto& l : *lines) {
-          std::cout << l << std::endl;
-        }
+  auto result = pqrs::spdlog::monitor::make({
+      .dispatcher = dispatcher,
+      .target_file_paths = std::move(target_file_paths),
+      .max_line_count = 10,
+      .interval = std::chrono::milliseconds(1000),
+      .handlers = {
+          .log_file_updated = [](const auto& lines) {
+            for (const auto& l : *lines) {
+              std::cout << l << std::endl;
+            }
 
-        std::cout << std::endl;
-        std::cout << std::endl;
-        std::cout << std::endl;
-        std::cout << std::endl;
+            std::cout << std::endl;
+            std::cout << std::endl;
+            std::cout << std::endl;
+            std::cout << std::endl;
+          },
       },
   });
-  monitor->async_start(std::chrono::milliseconds(1000));
+  if (!result) {
+    std::cerr << pqrs::spdlog::monitor::make_error_message(result.error()) << '\n';
+    dispatcher->terminate();
+    return 1;
+  }
+  auto monitor = std::move(*result);
 
   int received_signal = 0;
   const auto wait_error = sigwait(&signals, &received_signal);
 
-  log_file_updated_connection.reset();
   monitor = nullptr;
 
   dispatcher->terminate();

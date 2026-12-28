@@ -12,7 +12,6 @@ cpp-spdlog depends the following classes.
 - [nemtrif/utfcpp](https://github.com/nemtrif/utfcpp).
 - [pqrs::dispatcher](https://github.com/pqrs-org/cpp-dispatcher)
 - [pqrs::gsl](https://github.com/pqrs-org/cpp-gsl)
-- [pqrs::signal_slot](https://github.com/pqrs-org/cpp-signal_slot)
 - [pqrs::string](https://github.com/pqrs-org/cpp-string)
 - [spdlog](https://github.com/gabime/spdlog)
 
