@@ -97,7 +97,9 @@ public:
   // monitor's notification handlers aborts; defer it to a later dispatcher job.
   ~monitor() override {
     for (auto scope = notification_scope::current_; scope; scope = scope->previous_) {
-      if (scope->owner_ == this) { std::abort(); }
+      if (scope->owner_ == this) {
+        std::abort();
+      }
     }
     detach_from_dispatcher([this] {
       timer_.stop();

@@ -50,7 +50,9 @@ public:
                                                    std::lock_guard lock(lines_mutex_);
                                                    lines_ = lines;
                                                  }
-                                                 if (on_update) { on_update(); }
+                                                 if (on_update) {
+                                                   on_update();
+                                                 }
                                                }},
                                            })
                    .value();
@@ -174,7 +176,9 @@ void run_monitor_test() {
                                                    .target_file_paths = {path},
                                                    .interval = interval,
                                                    .handlers = {.log_file_updated = [&](const auto&) {
-                                                     if (++notifications == 1) { first.set_value(); }
+                                                     if (++notifications == 1) {
+                                                       first.set_value();
+                                                     }
                                                    }},
                                                })
                        .value();
@@ -323,7 +327,9 @@ void run_monitor_test() {
       size_t notifications = 0;
       monitor_test fixture(0, [&] {
         ++notifications;
-        if (unknown_exception) { throw 1; }
+        if (unknown_exception) {
+          throw 1;
+        }
         throw std::runtime_error("test handler failure");
       });
 
