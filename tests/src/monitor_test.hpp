@@ -25,7 +25,8 @@ public:
       : time_source_(std::make_shared<pqrs::dispatcher::pseudo_time_source>()),
         dispatcher_(std::make_shared<pqrs::dispatcher::dispatcher>(time_source_.get())) {
     std::error_code error_code;
-    std::filesystem::create_directories("target", error_code);
+    std::filesystem::create_directories("target",
+                                        error_code);
     assert(!error_code);
 
     unlink("target/foo.log");
@@ -94,7 +95,9 @@ void run_monitor_test() {
 
   "monitor factory rejects invalid intervals and unavailable dispatchers"_test = [] {
     using monitor = pqrs::spdlog::monitor;
-    for (auto interval : {std::chrono::milliseconds(0), std::chrono::milliseconds(-1), std::chrono::milliseconds::min()}) {
+    for (auto interval : {std::chrono::milliseconds(0),
+                          std::chrono::milliseconds(-1),
+                          std::chrono::milliseconds::min()}) {
       auto result = monitor::make({.interval = interval});
       expect(!result) << fatal;
       expect(result.error() == monitor::make_error::invalid_interval);
@@ -157,7 +160,8 @@ void run_monitor_test() {
     using namespace pqrs::dispatcher;
     std::filesystem::create_directories("target");
     const std::string path = "target/interval-limits.log";
-    for (const auto interval : std::array{1ms, std::chrono::duration_cast<std::chrono::milliseconds>(24h)}) {
+    for (const auto interval : std::array{1ms,
+                                          std::chrono::duration_cast<std::chrono::milliseconds>(24h)}) {
       std::ofstream(path) << "[2018-02-01 22:46:33.670] [info] [foo] first\n";
       auto clock = std::make_shared<pseudo_time_source>();
       clock->set_now(time_point(1ms));
@@ -177,7 +181,9 @@ void run_monitor_test() {
       expect(first_poll.wait_for(3s) == std::future_status::ready) << fatal;
       expect(notifications.load() == 1_u);
 
-      std::ofstream(path, std::ios::app) << "[2018-02-01 22:46:33.671] [info] [foo] second\n";
+      std::ofstream(path,
+                    std::ios::app)
+          << "[2018-02-01 22:46:33.671] [info] [foo] second\n";
       const auto next = clock->now() + interval;
       clock->set_now(next);
       dispatcher->invoke();
@@ -312,7 +318,8 @@ void run_monitor_test() {
   };
 
   "monitor continues polling after handler exceptions"_test = [] {
-    for (bool unknown_exception : {false, true}) {
+    for (bool unknown_exception : {false,
+                                   true}) {
       size_t notifications = 0;
       monitor_test fixture(0, [&] {
         ++notifications;
@@ -321,13 +328,16 @@ void run_monitor_test() {
       });
 
       std::ofstream("target/foo.log.tmp") << "[2018-02-01 22:46:33.670] [info] [foo] first update\n";
-      std::filesystem::rename("target/foo.log.tmp", "target/foo.log");
+      std::filesystem::rename("target/foo.log.tmp",
+                              "target/foo.log");
       auto first = fixture.poll();
       expect(first != nullptr) << fatal;
       expect(first->size() == 1);
       expect(notifications == 1);
 
-      std::ofstream("target/foo.log", std::ios::app) << "[2018-02-01 22:46:33.671] [info] [foo] second update\n";
+      std::ofstream("target/foo.log",
+                    std::ios::app)
+          << "[2018-02-01 22:46:33.671] [info] [foo] second update\n";
       auto second = fixture.poll();
       expect(second != nullptr) << fatal;
       expect(second->size() == 2);

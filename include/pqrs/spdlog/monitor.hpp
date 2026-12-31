@@ -80,7 +80,8 @@ public:
       return std::unexpected(make_error::dispatcher_unavailable);
     }
     const auto interval = parameters.interval;
-    auto result = std::unique_ptr<monitor>(new monitor(dispatcher, std::move(parameters)));
+    auto result = std::unique_ptr<monitor>(new monitor(dispatcher,
+                                                       std::move(parameters)));
     if (!result->attached()) {
       return std::unexpected(make_error::dispatcher_unavailable);
     }
@@ -113,7 +114,9 @@ private:
   }
 
   struct notification_scope final {
-    explicit notification_scope(monitor& owner) noexcept : owner_(&owner), previous_(current_) { current_ = this; }
+    explicit notification_scope(monitor& owner) noexcept
+        : owner_(&owner),
+          previous_(current_) { current_ = this; }
     ~notification_scope() { current_ = previous_; }
     const monitor* owner_;
     notification_scope* previous_;
@@ -132,7 +135,8 @@ private:
                  }) {
               // Log files are expected to be append-only, so file size is enough to detect updates.
               std::error_code error_code;
-              auto file_size = std::filesystem::file_size(monitored_file_path, error_code);
+              auto file_size = std::filesystem::file_size(monitored_file_path,
+                                                          error_code);
               if (!error_code) {
                 if (auto it = file_sizes_.find(monitored_file_path);
                     it == file_sizes_.end() ||
@@ -163,9 +167,12 @@ private:
       try {
         callback(std::move(lines));
       } catch (const std::exception& error) {
-        std::fprintf(stderr, "cpp-spdlog: log_file_updated handler threw: %s\n", error.what());
+        std::fprintf(stderr,
+                     "cpp-spdlog: log_file_updated handler threw: %s\n",
+                     error.what());
       } catch (...) {
-        std::fputs("cpp-spdlog: log_file_updated handler threw an unknown exception\n", stderr);
+        std::fputs("cpp-spdlog: log_file_updated handler threw an unknown exception\n",
+                   stderr);
       }
     }
   }

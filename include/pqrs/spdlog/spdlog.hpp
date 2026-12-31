@@ -40,13 +40,23 @@ namespace pqrs::spdlog {
 
   uint64_t result = 0;
 
-  for (auto index : {1, 2, 3, 4,
-                     6, 7,
-                     9, 10,
-                     12, 13,
-                     15, 16,
-                     18, 19,
-                     21, 22, 23}) {
+  for (auto index : {1,
+                     2,
+                     3,
+                     4,
+                     6,
+                     7,
+                     9,
+                     10,
+                     12,
+                     13,
+                     15,
+                     16,
+                     18,
+                     19,
+                     21,
+                     22,
+                     23}) {
     if (!std::isdigit(static_cast<unsigned char>(line[index]))) {
       return std::nullopt;
     }
@@ -72,7 +82,8 @@ namespace pqrs::spdlog {
     auto level = ::spdlog::level::level_enum(i);
     auto level_name = ::spdlog::level::to_string_view(level);
 
-    std::string level_name_string(level_name.data(), level_name.size());
+    std::string level_name_string(level_name.data(),
+                                  level_name.size());
     level_name_string += "]";
 
     if (line.substr(front).starts_with(level_name_string)) {
@@ -84,6 +95,7 @@ namespace pqrs::spdlog {
 }
 
 [[nodiscard]] inline ::spdlog::filename_t make_rotated_file_path(::spdlog::filename_t file_path) {
-  return ::spdlog::sinks::rotating_file_sink<std::mutex>::calc_filename(file_path, 1);
+  return ::spdlog::sinks::rotating_file_sink<std::mutex>::calc_filename(file_path,
+                                                                        1);
 }
 } // namespace pqrs::spdlog

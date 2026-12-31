@@ -32,7 +32,8 @@ public:
 
   void read_next_line() {
     if (stream_) {
-      if (std::getline(stream_, line_)) {
+      if (std::getline(stream_,
+                       line_)) {
         line_ = string::replace_invalid_utf8(line_);
 
         sort_key_ = spdlog::make_sort_key(line_);
@@ -72,7 +73,8 @@ namespace pqrs::spdlog {
   while (true) {
     auto it = std::ranges::min_element(
         files,
-        [](const auto& a, const auto& b) {
+        [](const auto& a,
+           const auto& b) {
           if (a->get_sort_key() && b->get_sort_key()) {
             return a->get_sort_key() < b->get_sort_key();
           }

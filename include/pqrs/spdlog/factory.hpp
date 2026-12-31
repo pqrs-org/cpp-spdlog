@@ -25,12 +25,15 @@ namespace pqrs::spdlog::factory {
 
   if (!log_directory.empty()) {
     std::error_code error_code;
-    std::filesystem::create_directories(log_directory, error_code);
+    std::filesystem::create_directories(log_directory,
+                                        error_code);
     if (error_code) {
       return nullptr;
     }
 
-    std::filesystem::permissions(log_directory, log_directory_perms, error_code);
+    std::filesystem::permissions(log_directory,
+                                 log_directory_perms,
+                                 error_code);
     if (error_code) {
       return nullptr;
     }

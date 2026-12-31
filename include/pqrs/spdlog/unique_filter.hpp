@@ -32,7 +32,8 @@ public:
   }
 
   void debug(const std::string& message) {
-    if (exists(::spdlog::level::debug, message)) {
+    if (exists(::spdlog::level::debug,
+               message)) {
       return;
     }
 
@@ -42,7 +43,8 @@ public:
   }
 
   void info(const std::string& message) {
-    if (exists(::spdlog::level::info, message)) {
+    if (exists(::spdlog::level::info,
+               message)) {
       return;
     }
 
@@ -52,7 +54,8 @@ public:
   }
 
   void warn(const std::string& message) {
-    if (exists(::spdlog::level::warn, message)) {
+    if (exists(::spdlog::level::warn,
+               message)) {
       return;
     }
 
@@ -62,7 +65,8 @@ public:
   }
 
   void error(const std::string& message) {
-    if (exists(::spdlog::level::err, message)) {
+    if (exists(::spdlog::level::err,
+               message)) {
       return;
     }
 
@@ -77,11 +81,13 @@ private:
     std::lock_guard<std::mutex> lock(messages_mutex_);
 
     if (std::ranges::contains(messages_,
-                              std::pair{level, message})) {
+                              std::pair{level,
+                                        message})) {
       return true;
     }
 
-    messages_.emplace_back(level, message);
+    messages_.emplace_back(level,
+                           message);
     while (messages_.size() > max_history_count_) {
       messages_.pop_front();
     }

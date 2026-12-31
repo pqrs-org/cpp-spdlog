@@ -10,15 +10,18 @@ void run_unique_filter_test() {
 
   "unique_filter"_test = [] {
     std::error_code error_code;
-    std::filesystem::create_directories("target", error_code);
+    std::filesystem::create_directories("target",
+                                        error_code);
     expect(!error_code);
 
     unlink("target/unique_filter_test.log");
 
-    auto logger = spdlog::basic_logger_mt("unique_filter_test", "target/unique_filter_test.log");
+    auto logger = spdlog::basic_logger_mt("unique_filter_test",
+                                          "target/unique_filter_test.log");
     logger->set_level(spdlog::level::debug);
 
-    pqrs::spdlog::unique_filter unique_filter(logger, 16);
+    pqrs::spdlog::unique_filter unique_filter(logger,
+                                              16);
 
     // Reduce
 
@@ -64,7 +67,8 @@ void run_unique_filter_test() {
       std::ifstream stream("target/unique_filter_test.log");
       expect(static_cast<bool>(stream));
       std::string line;
-      while (std::getline(stream, line)) {
+      while (std::getline(stream,
+                          line)) {
         lines.push_back(line);
         std::cout << line << std::endl;
       }

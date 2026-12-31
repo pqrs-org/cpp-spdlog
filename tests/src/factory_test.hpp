@@ -26,16 +26,19 @@ void run_factory_test() {
     unlink("make_async_rotating_logger_mt.log");
 
     std::error_code error_code;
-    std::filesystem::create_directories("target/d000", error_code);
+    std::filesystem::create_directories("target/d000",
+                                        error_code);
     expect(!error_code);
-    std::filesystem::permissions("target/d000", std::filesystem::perms::none);
+    std::filesystem::permissions("target/d000",
+                                 std::filesystem::perms::none);
 
     expect(!pqrs::spdlog::factory::make_async_rotating_logger_mt(
         "make_async_rotating_logger_mt_example_2",
         "target/d000/log/make_async_rotating_logger_mt.log",
         std::filesystem::perms::none));
 
-    std::filesystem::permissions("target/d000", std::filesystem::perms::owner_all);
+    std::filesystem::permissions("target/d000",
+                                 std::filesystem::perms::owner_all);
     std::filesystem::remove_all("target/d000");
   };
 }
